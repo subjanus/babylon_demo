@@ -1,15 +1,13 @@
 {
-  "name": "gps-babylon-socket-game",
-  "version": "1.0.0",
+  "name": "lantern-glen",
+  "version": "0.1.0",
   "private": true,
-  "description": "GPS multiplayer web toy: Babylon.js + Socket.IO. Clients share GPS + heading; drop and delete cubes.",
-  "main": "server/index.js",
-  "scripts": {
-    "start": "node server/index.js",
-    "dev": "node server/index.js"
-  },
+  "scripts": { "start": "node server/index.js" },
+  "engines": { "node": ">=18" },
   "dependencies": {
-    "express": "^4.19.2",
-    "socket.io": "^4.7.5"
+    "babylonjs": "8.31.1",
+    "babylonjs-gui": "8.31.1",
+    "express": "4.21.2",
+    "socket.io": "4.8.1"
   }
 }

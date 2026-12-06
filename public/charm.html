@@ -11,11 +11,11 @@
 <body>
 <div class="wrap">
   <h2>Magic Charm Daemon</h2>
-  <div class="muted">Creates a textured object in <b>actor space</b>. The PNG is served by this same Render site at <code>/assets/magic-charm.png</code>, while the object itself travels through the existing world-object channel.</div>
+  <div class="muted">Creates a textured object in <b>actor space</b>. The PNG is served by the game server at <code>/assets/magic-charm.png</code>, while the object itself travels through the existing world-object channel.</div>
 
   <div class="card">
-    <label>Daemon auth cue (server/charm-auth.txt)</label>
-    <textarea id="auth" placeholder="Paste charm-auth.txt"></textarea>
+    <label>Daemon auth cue</label>
+    <textarea id="auth" placeholder="Enter your local charm cue"></textarea>
     <button id="login" class="primary">Authenticate</button>
     <div id="authStatus" class="muted" style="margin-top:8px">Not authenticated.</div>
   </div>

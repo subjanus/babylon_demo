@@ -11,12 +11,29 @@ const io = new Server(server, { path: "/socket.io" });
 const PUBLIC_DIR = path.join(__dirname, "..", "public");
 app.use(express.static(PUBLIC_DIR));
 app.get("/", (_req, res) => res.sendFile(path.join(PUBLIC_DIR, "index.html")));
-app.get("/debug", (_req, res) => res.sendFile(path.join(PUBLIC_DIR, "debug.html")));
-app.get("/circles", (_req, res) => res.sendFile(path.join(PUBLIC_DIR, "circles.html")));
-app.get("/cleanup", (_req, res) => res.sendFile(path.join(PUBLIC_DIR, "cleanup.html")));
-app.get("/charm", (_req, res) => res.sendFile(path.join(PUBLIC_DIR, "charm.html")));
+// Serve the locked rendering libraries from the same origin as the game.
+app.get("/vendor/babylon.js", (_req, res) =>
+  res.sendFile(require.resolve("babylonjs")),
+);
+app.get("/vendor/babylon.gui.js", (_req, res) =>
+  res.sendFile(require.resolve("babylonjs-gui")),
+);
+app.get(["/alien", "/alien-landscape"], (_req, res) =>
+  res.sendFile(path.join(PUBLIC_DIR, "alien-landscape.html")),
+);
+app.get("/charm", (_req, res) =>
+  res.sendFile(path.join(PUBLIC_DIR, "charm.html")),
+);
 
-const COLORS = ["#00A3FF", "#FFCC00", "#34D399", "#F472B6", "#F59E0B", "#22D3EE", "#A78BFA"];
+const COLORS = [
+  "#00A3FF",
+  "#FFCC00",
+  "#34D399",
+  "#F472B6",
+  "#F59E0B",
+  "#22D3EE",
+  "#A78BFA",
+];
 let nextColorIdx = 0;
 let nextObjectId = 1;
 
@@ -41,9 +58,22 @@ function readAuthCue(filePath, fallback) {
   }
 }
 
-let circleAuthCue = readAuthCue(CIRCLE_AUTH_FILE, "circle-auth-demo-change-me");
-let cleanupAuthCue = readAuthCue(CLEANUP_AUTH_FILE, "cleanup-auth-demo-change-me");
-let charmAuthCue = readAuthCue(CHARM_AUTH_FILE, "charm-auth-demo-change-me");
+let circleAuthCue = readAuthCue(
+  CIRCLE_AUTH_FILE,
+  process.env.CIRCLE_AUTH_CUE || "",
+);
+let cleanupAuthCue = readAuthCue(
+  CLEANUP_AUTH_FILE,
+  process.env.CLEANUP_AUTH_CUE || "",
+);
+const alienAuthCue = readAuthCue(
+  path.join(__dirname, "alien-auth.txt"),
+  process.env.ALIEN_AUTH_CUE || "",
+);
+let charmAuthCue = readAuthCue(
+  CHARM_AUTH_FILE,
+  process.env.CHARM_AUTH_CUE || "",
+);
 
 function pushTelemetry(entry) {
   telemetry.push(entry);
@@ -63,7 +93,7 @@ function normalizeAnchor(lat, lon) {
   return {
     anchorLat: aLat,
     anchorLon: aLon,
-    anchorKey: `${aLat.toFixed(6)},${aLon.toFixed(6)}`
+    anchorKey: `${aLat.toFixed(6)},${aLon.toFixed(6)}`,
   };
 }
 
@@ -83,6 +113,8 @@ function sanitizedClientView(c) {
     daemonType: c.daemonType || null,
     authed: !!c.authed,
     color: c.color || "#ffffff",
+    avatar: "wick",
+    resting: !!c.resting,
     yaw: isNumber(c.yaw) ? c.yaw : null,
     anchorLat: isNumber(c.anchorLat) ? c.anchorLat : null,
     anchorLon: isNumber(c.anchorLon) ? c.anchorLon : null,
@@ -90,7 +122,7 @@ function sanitizedClientView(c) {
     relX: isNumber(c.relX) ? c.relX : null,
     relY: isNumber(c.relY) ? c.relY : 0,
     relZ: isNumber(c.relZ) ? c.relZ : null,
-    lastGpsAt: isNumber(c.lastGpsAt) ? c.lastGpsAt : null
+    lastGpsAt: isNumber(c.lastGpsAt) ? c.lastGpsAt : null,
   };
 }
 
@@ -111,14 +143,14 @@ function objectToClientView(o) {
     state: { ...o.state },
     metadata: { ...o.metadata },
     createdAt: o.createdAt,
-    updatedAt: o.updatedAt
+    updatedAt: o.updatedAt,
   };
 }
 
 function droppedBlocksView() {
   return Object.values(worldObjects)
-    .filter(o => o.subtype === "droppedCube")
-    .map(o => ({
+    .filter((o) => o.subtype === "droppedCube")
+    .map((o) => ({
       id: o.id,
       color: o.visual?.color || "#ffffff",
       anchorLat: o.anchorLat,
@@ -129,18 +161,19 @@ function droppedBlocksView() {
       relZ: o.position.z,
       lat: o.anchorLat,
       lon: o.anchorLon,
-      color: o.visual?.color || "#ffffff"
+      color: o.visual?.color || "#ffffff",
     }));
 }
 
 function buildWorldState() {
   const clientView = {};
-  for (const [id, c] of Object.entries(clients)) clientView[id] = sanitizedClientView(c);
+  for (const [id, c] of Object.entries(clients))
+    clientView[id] = sanitizedClientView(c);
   return {
     clients: clientView,
     worldObjects: Object.values(worldObjects).map(objectToClientView),
     droppedBlocks: droppedBlocksView(),
-    worldOrigin: null
+    worldOrigin: null,
   };
 }
 
@@ -167,44 +200,59 @@ function makeWorldObject(spec, ownerSocketId, creatorRole = "player") {
     position: {
       x: sanitizeNumber(spec.position?.x),
       y: sanitizeNumber(spec.position?.y),
-      z: sanitizeNumber(spec.position?.z)
+      z: sanitizeNumber(spec.position?.z),
     },
     rotation: {
       x: sanitizeNumber(spec.rotation?.x),
       y: sanitizeNumber(spec.rotation?.y),
-      z: sanitizeNumber(spec.rotation?.z)
+      z: sanitizeNumber(spec.rotation?.z),
     },
     scale: {
       x: Math.min(50, Math.max(0.1, sanitizeNumber(spec.scale?.x, 1))),
       y: Math.min(50, Math.max(0.1, sanitizeNumber(spec.scale?.y, 1))),
-      z: Math.min(50, Math.max(0.1, sanitizeNumber(spec.scale?.z, 1)))
+      z: Math.min(50, Math.max(0.1, sanitizeNumber(spec.scale?.z, 1))),
     },
     visual: {
       color: sanitizeColor(spec.visual?.color || spec.color || "#00A3FF"),
       label: spec.visual?.label ? String(spec.visual.label).slice(0, 80) : null,
-      imageUrl: spec.visual?.imageUrl ? String(spec.visual.imageUrl).slice(0, 400) : null,
-      opacity: Math.min(1, Math.max(0.05, sanitizeNumber(spec.visual?.opacity, 1))),
+      imageUrl: spec.visual?.imageUrl
+        ? String(spec.visual.imageUrl).slice(0, 400)
+        : null,
+      opacity: Math.min(
+        1,
+        Math.max(0.05, sanitizeNumber(spec.visual?.opacity, 1)),
+      ),
       wireframe: !!spec.visual?.wireframe,
-      billboard: !!spec.visual?.billboard
+      billboard: !!spec.visual?.billboard,
     },
-    trigger: spec.trigger && spec.trigger.enabled ? {
-      enabled: true,
-      type: String(spec.trigger.type || "proximity"),
-      radius: Math.min(500, Math.max(0.5, sanitizeNumber(spec.trigger.radius, 5))),
-      triggerId: String(spec.trigger.triggerId || `obj-${id}`),
-      cooldownMs: Math.min(120000, Math.max(0, sanitizeNumber(spec.trigger.cooldownMs, 2000))),
-      oncePerClient: !!spec.trigger.oncePerClient
-    } : null,
+    trigger:
+      spec.trigger && spec.trigger.enabled
+        ? {
+            enabled: true,
+            type: String(spec.trigger.type || "proximity"),
+            radius: Math.min(
+              500,
+              Math.max(0.5, sanitizeNumber(spec.trigger.radius, 5)),
+            ),
+            triggerId: String(spec.trigger.triggerId || `obj-${id}`),
+            cooldownMs: Math.min(
+              120000,
+              Math.max(0, sanitizeNumber(spec.trigger.cooldownMs, 2000)),
+            ),
+            oncePerClient: !!spec.trigger.oncePerClient,
+          }
+        : null,
     ownership: {
       createdBy: ownerSocketId,
-      creatorRole
+      creatorRole,
     },
     state: {
-      active: spec.state?.active !== false
+      active: spec.state?.active !== false,
     },
-    metadata: spec.metadata && typeof spec.metadata === "object" ? spec.metadata : {},
+    metadata:
+      spec.metadata && typeof spec.metadata === "object" ? spec.metadata : {},
     createdAt: now,
-    updatedAt: now
+    updatedAt: now,
   };
 
   return obj;
@@ -212,7 +260,8 @@ function makeWorldObject(spec, ownerSocketId, creatorRole = "player") {
 
 function addWorldObject(obj) {
   worldObjects[obj.id] = obj;
-  if (!socketToObjectIds[obj.ownership.createdBy]) socketToObjectIds[obj.ownership.createdBy] = new Set();
+  if (!socketToObjectIds[obj.ownership.createdBy])
+    socketToObjectIds[obj.ownership.createdBy] = new Set();
   socketToObjectIds[obj.ownership.createdBy].add(obj.id);
   return obj;
 }
@@ -228,14 +277,20 @@ function destroyObject(objectId, reason = "destroyed") {
 }
 
 function isDaemonAuthed(socket) {
-  return !!(clients[socket.id]?.role === "daemon" && clients[socket.id]?.authed);
+  return !!(
+    clients[socket.id]?.role === "daemon" && clients[socket.id]?.authed
+  );
 }
 
 function canManageObject(socket, obj) {
   const me = clients[socket.id];
   if (!me) return false;
-  if (me.role === "daemon" && me.authed) return obj.ownership.createdBy === socket.id;
-  return obj.ownership.createdBy === socket.id && obj.ownership.creatorRole === "player";
+  if (me.role === "daemon" && me.authed)
+    return obj.ownership.createdBy === socket.id;
+  return (
+    obj.ownership.createdBy === socket.id &&
+    obj.ownership.creatorRole === "player"
+  );
 }
 
 function distanceRel(a, b) {
@@ -244,7 +299,14 @@ function distanceRel(a, b) {
 
 const MAX_DELETE_M = 8;
 const MAX_OBJECTS_PER_DAEMON = 1200;
-const ALLOWED_KINDS = new Set(["box", "sphere", "cylinder", "plane", "billboard", "triggerZone"]);
+const ALLOWED_KINDS = new Set([
+  "box",
+  "sphere",
+  "cylinder",
+  "plane",
+  "billboard",
+  "triggerZone",
+]);
 
 app.get("/debug/state", (_req, res) => {
   res.json({
@@ -252,20 +314,29 @@ app.get("/debug/state", (_req, res) => {
     worldObjects: Object.values(worldObjects),
     circleAuthLoaded: !!circleAuthCue,
     cleanupAuthLoaded: !!cleanupAuthCue,
-    authFiles: { circle: CIRCLE_AUTH_FILE, cleanup: CLEANUP_AUTH_FILE, charm: CHARM_AUTH_FILE }
+    authFiles: {
+      circle: CIRCLE_AUTH_FILE,
+      cleanup: CLEANUP_AUTH_FILE,
+      charm: CHARM_AUTH_FILE,
+    },
   });
 });
 
 app.get("/debug/telemetry", (req, res) => {
-  const limit = Math.max(1, Math.min(5000, parseInt(req.query.limit || "500", 10)));
+  const limit = Math.max(
+    1,
+    Math.min(5000, parseInt(req.query.limit || "500", 10)),
+  );
   const filterId = (req.query.id || "").trim();
-  const filtered = filterId ? telemetry.filter(e => e.id === filterId || e.socketId === filterId) : telemetry;
+  const filtered = filterId
+    ? telemetry.filter((e) => e.id === filterId || e.socketId === filterId)
+    : telemetry;
   res.json({
     count: telemetry.length,
     filteredCount: filtered.length,
     returned: Math.min(limit, filtered.length),
     filterId: filterId || null,
-    telemetry: filtered.slice(-limit)
+    telemetry: filtered.slice(-limit),
   });
 });
 
@@ -283,7 +354,7 @@ io.on("connection", (socket) => {
     relX: null,
     relY: 0,
     relZ: null,
-    lastGpsAt: null
+    lastGpsAt: null,
   };
 
   deletedCubesByClient[socket.id] = deletedCubesByClient[socket.id] || 0;
@@ -297,24 +368,49 @@ io.on("connection", (socket) => {
     me.role = "daemon";
     me.daemonType = String(daemonType || "unknown");
     const cue = String(authCue || "").trim();
-    const expectedCue = me.daemonType === "cleanup" ? cleanupAuthCue : (me.daemonType === "magicCharm" ? charmAuthCue : circleAuthCue);
+    const expectedCue =
+      me.daemonType === "cleanup"
+        ? cleanupAuthCue
+        : me.daemonType === "magicCharm"
+          ? charmAuthCue
+          : me.daemonType === "alienLandscape"
+            ? alienAuthCue
+            : circleAuthCue;
     me.authed = cue && cue === expectedCue;
     socket.emit("daemonAuthResult", {
       ok: me.authed,
       daemonType: me.daemonType,
       capabilities: me.authed
-        ? (me.daemonType === "cleanup"
-            ? ["readWorld", "destroyObject", "wipeWorld"]
-            : ["readWorld", "createObject", "destroyObject", "receiveTriggers"])
-        : []
+        ? me.daemonType === "cleanup"
+          ? ["readWorld", "destroyObject", "wipeWorld"]
+          : ["readWorld", "createObject", "destroyObject", "receiveTriggers"]
+        : [],
     });
-    pushTelemetry({ t: Date.now(), id: socket.id, kind: "daemonHello", daemonType: me.daemonType, ok: me.authed });
+    pushTelemetry({
+      t: Date.now(),
+      id: socket.id,
+      kind: "daemonHello",
+      daemonType: me.daemonType,
+      ok: me.authed,
+    });
     emitWorldState();
   });
 
   socket.on("requestWorldSnapshot", () => {
     if (!isDaemonAuthed(socket)) return;
     socket.emit("worldState", buildWorldState());
+  });
+
+  socket.on("avatarRest", (resting) => {
+    const player = clients[socket.id];
+    if (
+      player?.role !== "player" ||
+      typeof resting !== "boolean" ||
+      !!player.resting === resting
+    )
+      return;
+    player.resting = resting;
+    emitWorldState();
   });
 
   socket.on("orientationUpdate", ({ yaw }) => {
@@ -350,49 +446,87 @@ io.on("connection", (socket) => {
     const anchor = normalizeAnchor(anchorLat, anchorLon);
     if (!anchor || !isNumber(relX) || !isNumber(relZ)) return;
 
-    const obj = makeWorldObject({
-      kind: "box",
-      subtype: "droppedCube",
-      anchorLat: anchor.anchorLat,
-      anchorLon: anchor.anchorLon,
-      position: { x: relX, y: isNumber(relY) ? relY : 0, z: relZ },
-      scale: { x: 1, y: 1, z: 1 },
-      visual: { color: me.color || "#ffffff" },
-      metadata: { source: "playerDrop" }
-    }, socket.id, "player");
+    const obj = makeWorldObject(
+      {
+        kind: "box",
+        subtype: "droppedCube",
+        anchorLat: anchor.anchorLat,
+        anchorLon: anchor.anchorLon,
+        position: { x: relX, y: isNumber(relY) ? relY : 0, z: relZ },
+        scale: { x: 1, y: 1, z: 1 },
+        visual: { color: me.color || "#ffffff" },
+        metadata: { source: "playerDrop" },
+      },
+      socket.id,
+      "player",
+    );
 
     addWorldObject(obj);
-    pushTelemetry({ t: Date.now(), id: socket.id, kind: "dropCube", objectId: obj.id, anchorKey: obj.anchorKey, relX, relZ });
+    pushTelemetry({
+      t: Date.now(),
+      id: socket.id,
+      kind: "dropCube",
+      objectId: obj.id,
+      anchorKey: obj.anchorKey,
+      relX,
+      relZ,
+    });
     emitWorldState();
   });
 
   socket.on("deleteCube", ({ objectId, blockId }) => {
     const idNum = Number(objectId ?? blockId);
     if (!Number.isFinite(idNum)) {
-      socket.emit("deleteResult", { ok: false, objectId: idNum, reason: "bad_id" });
+      socket.emit("deleteResult", {
+        ok: false,
+        objectId: idNum,
+        reason: "bad_id",
+      });
       return;
     }
 
     const me = clients[socket.id];
     const obj = worldObjects[idNum];
     if (!me || !obj || obj.subtype !== "droppedCube") {
-      socket.emit("deleteResult", { ok: false, objectId: idNum, reason: "not_found" });
+      socket.emit("deleteResult", {
+        ok: false,
+        objectId: idNum,
+        reason: "not_found",
+      });
       return;
     }
-    if (!me.anchorKey || me.anchorKey !== obj.anchorKey || !isNumber(me.relX) || !isNumber(me.relZ)) {
-      socket.emit("deleteResult", { ok: false, objectId: idNum, reason: "no_position" });
+    if (
+      !me.anchorKey ||
+      me.anchorKey !== obj.anchorKey ||
+      !isNumber(me.relX) ||
+      !isNumber(me.relZ)
+    ) {
+      socket.emit("deleteResult", {
+        ok: false,
+        objectId: idNum,
+        reason: "no_position",
+      });
       return;
     }
 
     const d = distanceRel(me, obj.position);
     if (d > MAX_DELETE_M) {
-      socket.emit("deleteResult", { ok: false, objectId: idNum, reason: "too_far", distM: d, maxM: MAX_DELETE_M });
+      socket.emit("deleteResult", {
+        ok: false,
+        objectId: idNum,
+        reason: "too_far",
+        distM: d,
+        maxM: MAX_DELETE_M,
+      });
       return;
     }
 
     destroyObject(idNum, "player_delete");
-    deletedCubesByClient[socket.id] = (deletedCubesByClient[socket.id] || 0) + 1;
-    socket.emit("myCounters", { deletedCubes: deletedCubesByClient[socket.id] });
+    deletedCubesByClient[socket.id] =
+      (deletedCubesByClient[socket.id] || 0) + 1;
+    socket.emit("myCounters", {
+      deletedCubes: deletedCubesByClient[socket.id],
+    });
     socket.emit("deleteResult", { ok: true, objectId: idNum, distM: d });
     emitWorldState();
   });
@@ -407,13 +541,21 @@ io.on("connection", (socket) => {
 
   socket.on("daemonCreateObjectsRequest", ({ objects }) => {
     if (!isDaemonAuthed(socket)) {
-      socket.emit("daemonCreateObjectsResult", { ok: false, reason: "not_authed", created: [] });
+      socket.emit("daemonCreateObjectsResult", {
+        ok: false,
+        reason: "not_authed",
+        created: [],
+      });
       return;
     }
     const list = Array.isArray(objects) ? objects : [];
     const owned = socketToObjectIds[socket.id]?.size || 0;
     if (owned + list.length > MAX_OBJECTS_PER_DAEMON) {
-      socket.emit("daemonCreateObjectsResult", { ok: false, reason: "too_many_objects", created: [] });
+      socket.emit("daemonCreateObjectsResult", {
+        ok: false,
+        reason: "too_many_objects",
+        created: [],
+      });
       return;
     }
 
@@ -427,18 +569,33 @@ io.on("connection", (socket) => {
       created.push(objectToClientView(obj));
     }
 
-    pushTelemetry({ t: Date.now(), id: socket.id, kind: "daemonCreateObjects", count: created.length });
-    socket.emit("daemonCreateObjectsResult", { ok: true, createdCount: created.length, created });
+    pushTelemetry({
+      t: Date.now(),
+      id: socket.id,
+      kind: "daemonCreateObjects",
+      count: created.length,
+    });
+    socket.emit("daemonCreateObjectsResult", {
+      ok: true,
+      createdCount: created.length,
+      created,
+    });
     emitWorldState();
   });
 
   socket.on("daemonDestroyObjectsRequest", ({ objectIds, ownedOnly }) => {
     if (!isDaemonAuthed(socket)) {
-      socket.emit("daemonDestroyObjectsResult", { ok: false, reason: "not_authed", destroyedCount: 0 });
+      socket.emit("daemonDestroyObjectsResult", {
+        ok: false,
+        reason: "not_authed",
+        destroyedCount: 0,
+      });
       return;
     }
 
-    const ids = Array.isArray(objectIds) ? objectIds.map(Number).filter(Number.isFinite) : [];
+    const ids = Array.isArray(objectIds)
+      ? objectIds.map(Number).filter(Number.isFinite)
+      : [];
     let destroyedCount = 0;
 
     if (ownedOnly) {
@@ -446,10 +603,20 @@ io.on("connection", (socket) => {
         for (const id of Object.keys(worldObjects).map(Number)) {
           if (destroyObject(id, "cleanup_wipe")) destroyedCount += 1;
         }
-      } else if (clients[socket.id]?.daemonType === "magicCharm") {
+      } else if (
+        ["magicCharm", "alienLandscape"].includes(
+          clients[socket.id]?.daemonType,
+        )
+      ) {
+        const daemonType = clients[socket.id].daemonType;
         for (const [idText, obj] of Object.entries(worldObjects)) {
-          if (obj?.metadata?.daemon !== "magicCharm") continue;
-          if (destroyObject(Number(idText), "magic_charm_clear")) destroyedCount += 1;
+          if (
+            obj.ownership.creatorRole !== "daemon" ||
+            obj?.metadata?.daemon !== daemonType
+          )
+            continue;
+          if (destroyObject(Number(idText), "daemon_artifact_clear"))
+            destroyedCount += 1;
         }
       } else {
         for (const id of Array.from(socketToObjectIds[socket.id] || [])) {
@@ -462,7 +629,8 @@ io.on("connection", (socket) => {
         if (!obj) continue;
         const isCleanup = clients[socket.id]?.daemonType === "cleanup";
         if (!isCleanup && obj.ownership.createdBy !== socket.id) continue;
-        if (destroyObject(id, isCleanup ? "cleanup_destroy" : "daemon_destroy")) destroyedCount += 1;
+        if (destroyObject(id, isCleanup ? "cleanup_destroy" : "daemon_destroy"))
+          destroyedCount += 1;
       }
     }
 
@@ -488,21 +656,31 @@ io.on("connection", (socket) => {
       anchorKey: obj.anchorKey,
       relX: sanitizeNumber(payload.relX),
       relZ: sanitizeNumber(payload.relZ),
-      distM: isNumber(payload.distM) ? payload.distM : null
+      distM: isNumber(payload.distM) ? payload.distM : null,
     };
 
     pushTelemetry({ ...event, kind: "trigger" });
     for (const [id, c] of Object.entries(clients)) {
-      if (c.role === "daemon" && c.authed) io.to(id).emit("daemonTrigger", event);
+      if (c.role === "daemon" && c.authed)
+        io.to(id).emit("daemonTrigger", event);
     }
   });
 
   socket.on("telemetry", (payload) => {
     if (!payload || typeof payload !== "object") return;
     let json = "";
-    try { json = JSON.stringify(payload); } catch (_) { return; }
+    try {
+      json = JSON.stringify(payload);
+    } catch (_) {
+      return;
+    }
     if (json.length > 8000) return;
-    pushTelemetry({ t: Date.now(), id: socket.id, kind: payload.kind || "telemetry", payload });
+    pushTelemetry({
+      t: Date.now(),
+      id: socket.id,
+      kind: payload.kind || "telemetry",
+      payload,
+    });
   });
 
   socket.on("disconnect", () => {
@@ -514,4 +692,6 @@ io.on("connection", (socket) => {
 });
 
 const PORT = process.env.PORT || 3000;
-server.listen(PORT, () => console.log(`Server running on http://localhost:${PORT}`));
+server.listen(PORT, () =>
+  console.log(`Server running on http://localhost:${PORT}`),
+);
