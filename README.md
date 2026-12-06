@@ -19,6 +19,8 @@ Open `/god` to host the bear encounter. See [The bear’s clearing](BEAR-ENCOUNT
 
 ## Play
 
+Tap **Sound off** in the player header to enable the field tune and encounter sounds. A high chime marks a shared carrot pickup, a cycling call marks each completed bear turn, and a low two-step follows when the bear changes position. Tap **Sound on** to mute. Audio pauses in the background.
+
 - **Practice** starts at the shared anchor with no permission prompts. Use arrow keys or the arrow pad to walk in 1.5 m steps. Drop a block, take a few steps and find it in another view. Tap its map pin or 3D mesh to select it. A nearby player can remove it within 8 m.
 - **Map** shows north at the top. The scale bar spans five metres. Contours and vegetation are fictional scenery. Square pins mark dropped blocks. Diamonds mark actor-bound artifacts. Pins beside overlapping avatars have a leader pointing to their actual location.
 - **3D** follows Wick. Drag to turn and tilt. The horizon’s N, S, E and W labels, overhead gold sphere, and cyan down marker provide orientation references. The gesture lab is available in Field settings.

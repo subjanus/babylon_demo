@@ -192,6 +192,52 @@ export function makeScene(canvas, session, onPick, onStatus) {
     symbolicRoot.rotation.set(0, 0, 0);
   }
 
+  const fieldMaterials = new Map();
+  function objectMaterial(obj) {
+    const key = typeof obj.id === "string" && obj.id.startsWith("bear/")
+      ? obj.subtype + (obj.metadata.value ?? "") : null;
+    if (fieldMaterials.has(key)) return fieldMaterials.get(key);
+    const mat = new BABYLON.StandardMaterial(`mat_${obj.id}`, scene);
+    const baseColor = BABYLON.Color3.FromHexString(
+      obj.visual?.color || "#00A3FF",
+    );
+    mat.diffuseColor = baseColor;
+    mat.emissiveColor =
+      obj.kind === "triggerZone" ? baseColor.scale(0.4) : BABYLON.Color3.Black();
+    mat.specularColor = BABYLON.Color3.Black();
+    mat.alpha =
+      typeof obj.visual?.opacity === "number" ? obj.visual.opacity : 1;
+    mat.wireframe = !!obj.visual?.wireframe;
+    mat.backFaceCulling = false;
+    if (obj.visual?.imageUrl) {
+      const tex = new BABYLON.Texture(
+        obj.visual.imageUrl,
+        scene,
+        true,
+        false,
+        BABYLON.Texture.TRILINEAR_SAMPLINGMODE,
+      );
+      tex.hasAlpha = true;
+      mat.diffuseTexture = tex;
+      mat.opacityTexture = tex;
+      mat.emissiveTexture = tex;
+      mat.emissiveColor = BABYLON.Color3.White();
+      mat.useAlphaFromDiffuseTexture = true;
+    }
+    if (obj.metadata?.encounter && obj.kind === "billboard") {
+      const tex = new BABYLON.DynamicTexture("symbol_" + obj.id, 128, scene, false);
+      const ctx = tex.getContext();
+      ctx.save(); ctx.translate(64,64); ctx.scale(3,3);
+      drawSymbol(ctx,obj.subtype,obj.metadata.value);
+      ctx.restore(); tex.update(); tex.hasAlpha = true;
+      mat.diffuseTexture = tex;
+      mat.emissiveColor = BABYLON.Color3.White();
+      mat.useAlphaFromDiffuseTexture = true;
+    }
+    if (key) fieldMaterials.set(key, mat);
+    return mat;
+  }
+
   function buildMeshForObject(obj) {
     let mesh;
     const kind = obj.kind;
@@ -227,44 +273,7 @@ export function makeScene(canvas, session, onPick, onStatus) {
       );
     }
 
-    const mat = new BABYLON.StandardMaterial(`mat_${obj.id}`, scene);
-    const baseColor = BABYLON.Color3.FromHexString(
-      obj.visual?.color || "#00A3FF",
-    );
-    mat.diffuseColor = baseColor;
-    mat.emissiveColor =
-      kind === "triggerZone" ? baseColor.scale(0.4) : BABYLON.Color3.Black();
-    mat.specularColor = BABYLON.Color3.Black();
-    mat.alpha =
-      typeof obj.visual?.opacity === "number" ? obj.visual.opacity : 1;
-    mat.wireframe = !!obj.visual?.wireframe;
-    mat.backFaceCulling = false;
-    if (obj.visual?.imageUrl) {
-      const tex = new BABYLON.Texture(
-        obj.visual.imageUrl,
-        scene,
-        true,
-        false,
-        BABYLON.Texture.TRILINEAR_SAMPLINGMODE,
-      );
-      tex.hasAlpha = true;
-      mat.diffuseTexture = tex;
-      mat.opacityTexture = tex;
-      mat.emissiveTexture = tex;
-      mat.emissiveColor = BABYLON.Color3.White();
-      mat.useAlphaFromDiffuseTexture = true;
-    }
-    if (obj.metadata?.encounter && kind === "billboard") {
-      const tex = new BABYLON.DynamicTexture("symbol_" + obj.id, 128, scene, false);
-      const ctx = tex.getContext();
-      ctx.save(); ctx.translate(64,64); ctx.scale(3,3);
-      drawSymbol(ctx,obj.subtype,obj.metadata.value);
-      ctx.restore(); tex.update(); tex.hasAlpha = true;
-      mat.diffuseTexture = tex;
-      mat.emissiveColor = BABYLON.Color3.White();
-      mat.useAlphaFromDiffuseTexture = true;
-    }
-    mesh.material = mat;
+    mesh.material = objectMaterial(obj);
     mesh.parent = worldRoot;
     mesh.isPickable = obj.metadata?.selectable !== false;
     if (obj.kind === "billboard" || obj.visual?.billboard)
@@ -434,6 +443,7 @@ export function makeScene(canvas, session, onPick, onStatus) {
       seen.add(obj.id);
       if (!objects.has(obj.id)) objects.set(obj.id, buildMeshForObject(obj));
       const mesh = objects.get(obj.id);
+      if (obj.metadata?.encounter && mesh.metadata.encounterItem === obj) continue;
       mesh.position.set(
         actor ? actor.relX + (off.x || 0) : obj.position.x,
         actor
@@ -445,6 +455,7 @@ export function makeScene(canvas, session, onPick, onStatus) {
       mesh.scaling.set(obj.scale.x, obj.scale.y, obj.scale.z);
       mesh.metadata = {
         objectId: obj.id,
+        encounterItem: obj.metadata?.encounter ? obj : null,
         base: obj.scale,
         pulse: !!obj.metadata?.pulse,
         selfCharm: actor && aid === session.id ? att : null,
@@ -452,7 +463,7 @@ export function makeScene(canvas, session, onPick, onStatus) {
     }
     for (const [id, mesh] of objects)
       if (!seen.has(id)) {
-        mesh.dispose(false, true);
+        mesh.dispose(false, !mesh.metadata.encounterItem);
         objects.delete(id);
       }
   }

@@ -1,3 +1,4 @@
+import { fieldAudio } from "./field-audio.js";
 import { bearObjects } from "./bear.js";
 import { makeMap } from "./map.js";
 import { avatarFor } from "./avatar.js";
@@ -8,6 +9,7 @@ const status = (text) => {
   $("status").textContent = text;
 };
 const fieldCode = new URLSearchParams(location.search).get("field") ?? "glen";
+const encounterSounds = fieldAudio($("fieldSound"));
 const socket = io({ auth: {field: fieldCode}, path: "/socket.io", transports: ["websocket", "polling"] });
 let state = { clients: {}, worldObjects: [] },
   selected = null,
@@ -90,6 +92,7 @@ const map = makeMap($("map"), selectObject);
 function delta(a, b) {
   return Math.atan2(Math.sin(a - b), Math.cos(a - b));
 }
+let portraitKey;
 function refresh() {
   if (view === "map") map(state, session, zoom, selected);
   const me = state.clients[session.id],
@@ -99,14 +102,16 @@ function refresh() {
   const objects = state.worldObjects.filter(
     (o) => o.anchorKey === session.key && o.state.active,
   );
-  $("critterName").textContent = avatarFor(me?.avatar).name;
-  const isResting = !!me?.resting;
-  $("mood").textContent = isResting
-    ? "Resting · ears folded"
-    : "Exploring · ears up";
-  const ctx = $("portrait").getContext("2d");
-  ctx.clearRect(0, 0, 96, 96);
-  avatarFor(me?.avatar).draw(ctx, 48, 51, 84, isResting);
+  const avatar = avatarFor(me?.avatar), isResting = !!me?.resting;
+  const key = avatar.name + isResting;
+  if (portraitKey !== key) {
+    portraitKey = key;
+    $("critterName").textContent = avatar.name;
+    $("mood").textContent = isResting ? "Resting · ears folded" : "Exploring · ears up";
+    const ctx = $("portrait").getContext("2d");
+    ctx.clearRect(0, 0, 96, 96);
+    avatar.draw(ctx, 48, 51, 84, isResting);
+  }
   $("counts").textContent =
     players.length +
     " nearby · " +
@@ -260,13 +265,25 @@ socket.on("worldState", (next) => {
   baseState = next;
   updateWorld();
 });
+let fieldItems = [], renderPending = false;
 function updateWorld() {
-  state = { ...baseState, worldObjects: baseState.worldObjects.concat(bearObjects(encounter?.game)) };
-  viewer?.sync(state);
-  refresh();
+  state = { ...baseState, worldObjects: baseState.worldObjects.concat(fieldItems) };
   proximity();
+  if (view === "map") {
+    refresh();
+    return;
+  }
+  if (renderPending) return;
+  renderPending = true;
+  requestAnimationFrame(() => {
+    renderPending = false;
+    if (view !== "map") viewer?.sync(state);
+    refresh();
+  });
 }
 function showEncounter(next) {
+  encounterSounds(encounter?.game, next?.game);
+  fieldItems = bearObjects(next?.game);
   encounter = next;
   const game = next?.game;
   $("encounter").hidden = !next;
@@ -538,6 +555,7 @@ async function getViewer() {
 function show(next) {
   view = next;
   document.body.dataset.view = next;
+  if (next !== "map") viewer?.sync(state);
   viewer?.setMode(next);
   $("map").hidden = next !== "map";
   $("renderCanvas").hidden = next === "map";
