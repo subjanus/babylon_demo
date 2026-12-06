@@ -1,7 +1,7 @@
 // One operator per invite code. The browser requests turns, the server settles them.
 const { randomUUID } = require("crypto");
 const TURN_MS = 3000;
-const RADIUS = 2;
+const { PATCH_RADIUS, FEED_RANGE, distance, stepBear, warnPlayers } = require("./bear-behavior");
 const validCode = value => typeof value === "string" && /^[a-z0-9_-]{1,40}$/.test(value);
 function installBear(io, clients, cue) {
   const fields = new Map();
@@ -36,32 +36,24 @@ function installBear(io, clients, cue) {
   function mark(roster) {
     return roster.map(([, p]) => ({ x: p.relX, z: p.relZ }));
   }
+  function finish(game) {
+    if (game.food < 6 && game.group >= 0) return false;
+    game.phase = "ended";
+    game.message = game.food >= 6 ? "The bear is happy!" : "The group ran out of food.";
+    game.marks = [];
+    return true;
+  }
   function advance(field) {
     const g = field.game, roster = members(field);
     const people = mark(roster);
     if (!people.length) return publish(field);
-    const hits = people.filter(p => g.marks.some(m => Math.hypot(p.x-m.x, p.z-m.z) <= RADIUS)).length;
+    const hits = people.filter(p => g.marks.some(m => Math.hypot(p.x-m.x, p.z-m.z) <= PATCH_RADIUS)).length;
     g.group -= hits;
     g.food += hits;
     g.turn++;
-    if (g.group < 0 || g.food > 5) {
-      g.phase = "ended";
-      g.message = g.food > 5 ? "The bear is happy!" : "The group ran out of food.";
-      g.marks = [];
-    } else {
-      // Stay near the clearing, and maximize distance from the nearest player.
-      let best = g.bear;
-      const score = q => Math.min(...people.map(p => Math.hypot(p.x-q.x, p.z-q.z)));
-      let distance = score(best);
-      for (let i = 0; i < 24; i++) {
-        const a = Math.PI * i / 12;
-        const q = { x: g.bear.x + 3*Math.cos(a), z: g.bear.z + 3*Math.sin(a) };
-        if (Math.hypot(q.x-g.cave.x, q.z-g.cave.z) > 18) continue;
-        const d = score(q);
-        if (d > distance) { best = q; distance = d; }
-      }
-      g.bear = best;
-      g.marks = people;
+    if (!finish(g)) {
+      g.bear = stepBear(g.bear, people);
+      g.marks = warnPlayers(g, people);
       schedule(field);
     }
     publish(field);
@@ -104,20 +96,28 @@ function installBear(io, clients, cue) {
         const p = clients[socket.id], g = f.game;
         if (action?.type === "start" && roster[0][0] === socket.id && (!g || g.phase === "ended") &&
             (action.round ?? null) === (g?.id ?? null)) {
-          const cave = { x:p.relX, z:p.relZ + 8 };
+          const cave = { x:p.relX, z:p.relZ + 4 };
           const carrots = Array.from({length:10}, (_, i) => {
             const a = (i + .25) * Math.PI / 5, r = 5 + i%3;
             return { id:i, x:p.relX+r*Math.cos(a), z:p.relZ+r*Math.sin(a), value:1+i%3 };
           });
           f.game = { id:randomUUID(), anchor:p.anchorKey, phase:"forage", group:0, food:0,
-            cave, carrots, bear:null, marks:[], radius:RADIUS, turn:0 };
+            cave, carrots, bear:null, marks:[], radius:PATCH_RADIUS, turn:0 };
         } else if (!g || action?.round !== g.id || g.phase === "ended") return;
         else if (action.type === "carrot") {
           const i = g.carrots.findIndex(c => c.id === action.id);
           if (i < 0) return;
           g.group += g.carrots.splice(i,1)[0].value;
+        } else if (action.type === "bear" && g.phase === "bear") {
+          if (distance(g.bear, {x:p.relX, z:p.relZ}) > FEED_RANGE)
+            return socket.emit("bearNotice", "Move within 5 m of the bear to feed it.");
+          if (g.group < 1)
+            return socket.emit("bearNotice", "Gather a carrot first. The group has no food to offer.");
+          g.group--;
+          g.food++;
+          finish(g);
         } else if (action.type === "cave" && g.phase === "forage") {
-          g.phase = "bear"; g.bear = {...g.cave}; g.marks = mark(roster);
+          g.phase = "bear"; g.bear = {...g.cave}; g.marks = warnPlayers(g, mark(roster));
           schedule(f);
         } else return;
         publish(f);

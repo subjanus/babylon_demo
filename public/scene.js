@@ -73,52 +73,40 @@ export function makeScene(canvas, session, onPick, onStatus) {
   horizonRing.isPickable = false;
   horizonRing.parent = horizonRoot;
 
-  // Four compact cardinal markers: shape + color are both unique.
   const cardinalRadius = 9.25;
-  function cardinalMat(name, hex) {
-    const m = new BABYLON.StandardMaterial(name, scene);
-    m.emissiveColor = BABYLON.Color3.FromHexString(hex);
-    m.alpha = 0.92;
-    m.disableLighting = true;
-    return m;
+  for (const [letter, east, north, color] of [
+    ["N", 0, 1, "#ff8268"],
+    ["S", 0, -1, "#80ec91"],
+    ["E", 1, 0, "#67deff"],
+    ["W", -1, 0, "#cfa8ff"],
+  ]) {
+    const marker = B.MeshBuilder.CreatePlane("compass-" + letter, { size: 0.95 }, scene);
+    marker.parent = horizonRoot;
+    marker.position.set(east * cardinalRadius, 0.45, north * cardinalRadius);
+    marker.billboardMode = B.Mesh.BILLBOARDMODE_ALL;
+    marker.isPickable = false;
+
+    const texture = new B.DynamicTexture("letter-" + letter, 128, scene, true);
+    const ctx = texture.getContext();
+    ctx.font = "bold 108px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.lineJoin = "round";
+    ctx.lineWidth = 10;
+    ctx.strokeStyle = "#101c20";
+    ctx.strokeText(letter, 64, 68);
+    ctx.fillStyle = color;
+    ctx.fillText(letter, 64, 68);
+    texture.hasAlpha = true;
+    texture.update();
+
+    const material = new B.StandardMaterial("compass-ink-" + letter, scene);
+    material.diffuseTexture = texture;
+    material.useAlphaFromDiffuseTexture = true;
+    material.emissiveColor = B.Color3.White();
+    material.disableLighting = true;
+    marker.material = material;
   }
-  const northTick = BABYLON.MeshBuilder.CreateCylinder(
-    "northTick",
-    { height: 0.68, diameterTop: 0, diameterBottom: 0.34, tessellation: 12 },
-    scene,
-  );
-  northTick.material = cardinalMat("northMat", "#FF5A36");
-  northTick.position.set(0, 0, +cardinalRadius);
-  northTick.parent = horizonRoot;
-  northTick.isPickable = false;
-  const eastTick = BABYLON.MeshBuilder.CreateBox(
-    "eastTick",
-    { width: 0.16, height: 0.18, depth: 0.72 },
-    scene,
-  );
-  eastTick.material = cardinalMat("eastMat", "#27D3FF");
-  eastTick.position.set(cardinalRadius, 0, 0);
-  eastTick.parent = horizonRoot;
-  eastTick.isPickable = false;
-  const southTick = BABYLON.MeshBuilder.CreateSphere(
-    "southTick",
-    { diameter: 0.38, segments: 12 },
-    scene,
-  );
-  southTick.material = cardinalMat("southMat", "#58E36D");
-  southTick.position.set(0, 0, -cardinalRadius);
-  southTick.parent = horizonRoot;
-  southTick.isPickable = false;
-  const westTick = BABYLON.MeshBuilder.CreateCylinder(
-    "westTick",
-    { height: 0.46, diameter: 0.44, tessellation: 4 },
-    scene,
-  );
-  westTick.material = cardinalMat("westMat", "#C084FC");
-  westTick.rotation.y = Math.PI / 4;
-  westTick.position.set(-cardinalRadius, 0, 0);
-  westTick.parent = horizonRoot;
-  westTick.isPickable = false;
 
   // SYMBOLIC CALIBRATION v1 ---------------------------------------------------
   // These two objects deliberately do NOT depend on GPS/worldRoot. They stay

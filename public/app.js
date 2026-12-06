@@ -275,11 +275,12 @@ function showEncounter(next) {
   $("food").textContent = game ? "Group food " + game.group + " · Bear food " + game.food : "";
   $("bearHint").textContent = game?.message || ({
     forage:"Tap carrots to gather food. Tap the cave to wake the bear.",
-    bear:"Step out of the red circles before the bear moves."
+    bear:"Tap the bear within 5 m to feed it. Step clear of red patches before its next turn."
   }[game?.phase] || (next?.canStart ? "The bear’s clearing is ready." : "Waiting for the first player to start."));
   updateWorld();
 }
 socket.on("bearState", showEncounter);
+socket.on("bearNotice", status);
 $("startBear").onclick = () => {
   if (socket.connected && encounter?.canStart) socket.emit("bearAction", { type:"start", round:encounter.game?.id ?? null });
 };

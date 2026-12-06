@@ -35,7 +35,7 @@ export function bearObjects(game) {
       anchorKey:game.anchor, state:{active:true}, rotation:{x:0,y:0,z:0},
       scale:{x:size,y:zone ? .04 : size,z:zone ? size : 1},
       position:{x:point.x,y:zone ? -1.46 : -1.5 + size/2,z:point.z},
-      metadata:{encounter:true,value,selectable:type === "carrot" || type === "cave", radius:game.radius},
+      metadata:{encounter:true,value,selectable:!zone, radius:game.radius},
       visual:{color:zone ? "#ff403e" : "#ffffff", opacity:zone ? .64 : 1}
     };
   }
