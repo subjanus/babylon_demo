@@ -1,3 +1,4 @@
+import { drawSymbol } from "./bear.js";
 import { avatarFor } from "./avatar.js";
 import { patches, mapPatch } from "./scenery.js";
 const TAU = Math.PI * 2;
@@ -135,6 +136,21 @@ export function makeMap(canvas, onPick) {
       ctx.fillText(str, x, y + 4);
     }
     for (const obj of objects) {
+      if (obj.metadata?.encounter) {
+        const [x,y] = at(obj.position.x, obj.position.z);
+        ctx.save();
+        ctx.translate(x,y);
+        if (obj.subtype === "danger") {
+          ctx.beginPath(); ctx.arc(0,0,obj.metadata.radius*px,0,TAU);
+          ctx.fillStyle = "#ef3d4380"; ctx.fill();
+          ctx.strokeStyle = "#ff8b7e"; ctx.lineWidth = 2; ctx.stroke();
+        } else {
+          drawSymbol(ctx,obj.subtype,obj.metadata.value);
+          if (obj.metadata.selectable) hits.unshift({x,y,id:obj.id});
+        }
+        ctx.restore();
+        continue;
+      }
       const attached = obj.metadata?.space === "actor",
         actor = attached && state.clients[obj.metadata.actorId];
       if (attached && (!actor || actor.anchorKey !== session.key)) continue;

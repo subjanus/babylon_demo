@@ -11,7 +11,7 @@
 <body>
 <div class="wrap">
   <h2>Magic Charm Daemon</h2>
-  <div class="muted">Creates a textured object in <b>actor space</b>. The PNG is served by the game server at <code>/assets/magic-charm.png</code>, while the object itself travels through the existing world-object channel.</div>
+  <div class="muted">Creates a textured object in <b>actor space</b>. The texture is served by the game server at <code>/assets/magic-charm.webp</code>, while the object itself travels through the existing world-object channel.</div>
 
   <div class="card">
     <label>Daemon auth cue</label>
@@ -21,7 +21,7 @@
   </div>
 
   <div class="card preview">
-    <img src="/assets/magic-charm.png" alt="Purple crystal magic charm texture">
+    <img src="/assets/magic-charm.webp" alt="Purple crystal magic charm texture">
     <div>
       <label>Attach charm to player</label>
       <select id="target"><option value="">Waiting for players…</option></select>
@@ -60,7 +60,7 @@ $('attach').onclick=async()=>{
     socket.emit('daemonCreateObjectsRequest',{objects:[{
       kind:'billboard',subtype:'magicCharm',anchorLat:c.anchorLat,anchorLon:c.anchorLon,
       position:{x:c.relX,y:0,z:c.relZ},rotation:{x:0,y:0,z:0},scale:{x:size,y:size,z:.1},
-      visual:{color:'#ffffff',imageUrl:'/assets/magic-charm.png',opacity:1,billboard:true},
+      visual:{color:'#ffffff',imageUrl:'/assets/magic-charm.webp',opacity:1,billboard:true},
       metadata:{daemon:'magicCharm',space:'actor',actorId,selectable:true,pulse:true,attachment:{point:'above',offset:{x:0,y:h,z:0},selfForward:forward,selfUp}},
       trigger:{enabled:true,type:'tap',radius:5,triggerId:'magic-charm',cooldownMs:700,oncePerClient:false}
     }]});

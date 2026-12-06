@@ -1,3 +1,4 @@
+import { drawSymbol } from "./bear.js";
 import { avatarFor } from "./avatar.js";
 import { createGestureLab } from "./gestureLab.js";
 import { sceneryMeshes } from "./scenery.js";
@@ -262,6 +263,16 @@ export function makeScene(canvas, session, onPick, onStatus) {
       mat.diffuseTexture = tex;
       mat.opacityTexture = tex;
       mat.emissiveTexture = tex;
+      mat.emissiveColor = BABYLON.Color3.White();
+      mat.useAlphaFromDiffuseTexture = true;
+    }
+    if (obj.metadata?.encounter && kind === "billboard") {
+      const tex = new BABYLON.DynamicTexture("symbol_" + obj.id, 128, scene, false);
+      const ctx = tex.getContext();
+      ctx.save(); ctx.translate(64,64); ctx.scale(3,3);
+      drawSymbol(ctx,obj.subtype,obj.metadata.value);
+      ctx.restore(); tex.update(); tex.hasAlpha = true;
+      mat.diffuseTexture = tex;
       mat.emissiveColor = BABYLON.Color3.White();
       mat.useAlphaFromDiffuseTexture = true;
     }

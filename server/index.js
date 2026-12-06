@@ -25,6 +25,21 @@ app.get("/charm", (_req, res) =>
   res.sendFile(path.join(PUBLIC_DIR, "charm.html")),
 );
 
+app.get("/god", (_req, res) => res.sendFile(path.join(PUBLIC_DIR, "god.html")));
+const { installBear, validCode } = require("./bear");
+const QRCode = require("qrcode");
+app.get("/join-qr", async (req, res) => {
+  try {
+    const url = new URL(req.query.url);
+    if (!["http:", "https:"].includes(url.protocol) || url.host !== req.get("host") ||
+        url.username || url.password || url.pathname !== "/" || !validCode(url.searchParams.get("field")))
+      return res.sendStatus(400);
+    const join = new URL("/", url.origin);
+    join.searchParams.set("field", url.searchParams.get("field"));
+    res.type("png").send(await QRCode.toBuffer(join.href, {width:256, margin:4}));
+  } catch { res.sendStatus(400); }
+});
+
 const COLORS = [
   "#00A3FF",
   "#FFCC00",
@@ -74,6 +89,8 @@ let charmAuthCue = readAuthCue(
   CHARM_AUTH_FILE,
   process.env.CHARM_AUTH_CUE || "",
 );
+
+const bear = installBear(io, clients, readAuthCue(path.join(__dirname, "god-auth.txt"), process.env.GOD_AUTH_CUE || ""));
 
 function pushTelemetry(entry) {
   telemetry.push(entry);
@@ -357,6 +374,7 @@ io.on("connection", (socket) => {
     lastGpsAt: null,
   };
 
+  bear.join(socket);
   deletedCubesByClient[socket.id] = deletedCubesByClient[socket.id] || 0;
   socket.emit("myCounters", { deletedCubes: deletedCubesByClient[socket.id] });
   socket.emit("worldState", buildWorldState());
@@ -366,6 +384,7 @@ io.on("connection", (socket) => {
     const me = clients[socket.id];
     if (!me) return;
     me.role = "daemon";
+    bear.changed(socket.id);
     me.daemonType = String(daemonType || "unknown");
     const cue = String(authCue || "").trim();
     const expectedCue =
@@ -429,6 +448,7 @@ io.on("connection", (socket) => {
     if (!anchor) return;
     if (!isNumber(relX) || !isNumber(relZ)) return;
 
+    const changedAnchor = me.anchorKey !== anchor.anchorKey;
     me.anchorLat = anchor.anchorLat;
     me.anchorLon = anchor.anchorLon;
     me.anchorKey = anchor.anchorKey;
@@ -436,6 +456,7 @@ io.on("connection", (socket) => {
     me.relY = isNumber(relY) ? Number(relY) : 0;
     me.relZ = Number(relZ);
     me.lastGpsAt = Date.now();
+    if (changedAnchor) bear.changed(socket.id);
 
     emitWorldState();
   });
@@ -685,6 +706,7 @@ io.on("connection", (socket) => {
 
   socket.on("disconnect", () => {
     delete clients[socket.id];
+    bear.leave(socket.id);
     delete deletedCubesByClient[socket.id];
     pushTelemetry({ t: Date.now(), id: socket.id, kind: "disconnect" });
     emitWorldState();

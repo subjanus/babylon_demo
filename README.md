@@ -13,6 +13,10 @@ npm start
 
 Open **http://localhost:3000/**. The Node process serves the player, Socket.IO, Babylon.js and all bundled artwork. Dependency installation needs internet access. The game itself can run on a local network. A second browser or device connecting to that same process joins the same world. `PORT` overrides the default port.
 
+## Browser encounter daemon
+
+Open `/god` to host the bear encounter. See [The bear’s clearing](BEAR-ENCOUNTER.md) for the private server cue, QR invitations, turn rules and multiplayer setup.
+
 ## Play
 
 - **Practice** starts at the shared anchor with no permission prompts. Use arrow keys or the arrow pad to walk in 1.5 m steps. Drop a block, take a few steps and find it in another view. Tap its map pin or 3D mesh to select it. A nearby player can remove it within 8 m.

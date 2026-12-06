@@ -1,3 +1,4 @@
+import { bearObjects } from "./bear.js";
 import { makeMap } from "./map.js";
 import { avatarFor } from "./avatar.js";
 import { attitude } from "./orientation.js";
@@ -6,13 +7,15 @@ const $ = (id) => document.getElementById(id);
 const status = (text) => {
   $("status").textContent = text;
 };
-const socket = io({ path: "/socket.io", transports: ["websocket", "polling"] });
+const fieldCode = new URLSearchParams(location.search).get("field") ?? "glen";
+const socket = io({ auth: {field: fieldCode}, path: "/socket.io", transports: ["websocket", "polling"] });
 let state = { clients: {}, worldObjects: [] },
   selected = null,
   view = "map",
   wanted = "map",
   version = 0,
   zoom = 13;
+let baseState = state, encounter = null;
 let viewer = null,
   viewerPromise = null,
   geoWatch = null,
@@ -135,6 +138,14 @@ function refresh() {
   }
 }
 function selectObject(id) {
+  const item = state.worldObjects.find(o => o.id === id);
+  if (item?.metadata?.encounter) {
+    if (item.metadata.selectable && encounter?.game) {
+      wake();
+      socket.emit("bearAction", {type:item.subtype, round:encounter.game.id, id:Number(id.split("/").pop())});
+    }
+    return;
+  }
   selected = id;
   refresh();
   const obj = state.worldObjects.find((o) => o.id === id);
@@ -240,16 +251,38 @@ socket.on("connect", () => {
   socket.emit("avatarRest", resting);
 });
 socket.on("disconnect", () => {
+  showEncounter(null);
   $("connection").textContent = "Reconnecting…";
   $("connection").className = "";
   refresh();
 });
 socket.on("worldState", (next) => {
-  state = next;
+  baseState = next;
+  updateWorld();
+});
+function updateWorld() {
+  state = { ...baseState, worldObjects: baseState.worldObjects.concat(bearObjects(encounter?.game)) };
   viewer?.sync(state);
   refresh();
   proximity();
-});
+}
+function showEncounter(next) {
+  encounter = next;
+  const game = next?.game;
+  $("encounter").hidden = !next;
+  $("startBear").hidden = !next?.canStart;
+  $("startBear").textContent = game ? "Play again" : "Start encounter";
+  $("food").textContent = game ? "Group food " + game.group + " · Bear food " + game.food : "";
+  $("bearHint").textContent = game?.message || ({
+    forage:"Tap carrots to gather food. Tap the cave to wake the bear.",
+    bear:"Step out of the red circles before the bear moves."
+  }[game?.phase] || (next?.canStart ? "The bear’s clearing is ready." : "Waiting for the first player to start."));
+  updateWorld();
+}
+socket.on("bearState", showEncounter);
+$("startBear").onclick = () => {
+  if (socket.connected && encounter?.canStart) socket.emit("bearAction", { type:"start", round:encounter.game?.id ?? null });
+};
 socket.on("deleteResult", (r) =>
   status(r.ok ? "Block removed." : "Block could not be removed."),
 );

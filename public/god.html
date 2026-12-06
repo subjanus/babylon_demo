@@ -1,0 +1,9 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lantern Glen · God daemon</title><link rel="stylesheet" href="/atlas.css">
+<style>main{max-width:34rem}form,label{display:grid;gap:.55rem}form,section{margin:1.5rem 0}input{font:inherit;padding:.65rem}#qr{width:180px;max-width:80vw;display:block;margin:1em 0}a{color:#efcb8f;overflow-wrap:anywhere}</style></head>
+<body><header><div class="brand">Lantern Glen</div></header><main><h1>God daemon</h1>
+<p>Keep this page in the foreground while the bear is awake. A sleeping device pauses its turns.</p>
+<form id="auth"><label>Field code<input id="code" required pattern="[a-z0-9_\-]{1,40}" maxlength="40" value="glen"></label>
+<label>Server cue<input id="cue" required type="password" autocomplete="off"></label><button id="activate">Activate daemon</button></form>
+<p id="notice" role="status">Connecting…</p><section id="invite" hidden><h2>Join the field</h2><img id="qr" alt="Scan to join this encounter"><a id="join"></a></section></main>
+<script src="/socket.io/socket.io.js"></script><script src="/god.js"></script></body></html>

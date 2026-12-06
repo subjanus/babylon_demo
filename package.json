@@ -2,12 +2,17 @@
   "name": "lantern-glen",
   "version": "0.1.0",
   "private": true,
-  "scripts": { "start": "node server/index.js" },
-  "engines": { "node": ">=18" },
+  "scripts": {
+    "start": "node server/index.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
   "dependencies": {
     "babylonjs": "8.31.1",
     "babylonjs-gui": "8.31.1",
     "express": "4.21.2",
+    "qrcode": "1.5.4",
     "socket.io": "4.8.1"
   }
 }

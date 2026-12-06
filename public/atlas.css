@@ -360,3 +360,8 @@ footer {
     padding-top: 5px;
   }
 }
+#encounter {display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.8rem 1rem;margin-top:.6rem;background:#203d32;border:1px solid #71866a;border-radius:.8rem}
+#encounter[hidden],#startBear[hidden]{display:none}
+#encounter strong,#bearHint{display:block}
+#encounter strong{color:#f3c784}
+#bearHint{font-size:.9rem}
