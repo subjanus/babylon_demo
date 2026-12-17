@@ -1,0 +1,10 @@
+--- a/public/index.html
++++ b/public/index.html
+@@ -77,4 +77,7 @@
+           ><button id="setAnchor">Set anchor</button>
+           <button id="gesture" hidden>Enable gesture lab</button>
++          <a href="/motion-lab.html" target="_blank" rel="noopener"
++             style="display:block;text-align:center;padding:12px;color:#c0fff3;background:#12343b;border:1px solid #548b8b;border-radius:8px;text-decoration:none;font-weight:600"
++             >Open Motion Lab ↗</a>
+           <p id="settingsNote">
+             Practice uses the arrow pad. GPS uses your first fix here as the

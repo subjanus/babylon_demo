@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#060713">
+  <title>Motion Lab · Lantern Glen</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./motion-lab.css">
+  <script defer src="./astra.js"></script>
+  <script defer src="./motion-lab.js"></script>
+</head>
+<body>
+  <canvas id="stage" aria-label="Interactive 3D knot. Drag to orbit or use arrow keys. Tap or press Space to pulse."></canvas>
+  <main>
+    <header>
+      <a class="round" href="/" aria-label="Back to Lantern Glen" title="Back to Lantern Glen"><svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg></a>
+      <h1>Motion Lab</h1>
+      <button id="readings" aria-label="Readings" title="Readings"><svg viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg><span>Readings</span></button>
+      <button id="guide" class="round" aria-label="How to play" title="How to play"><svg viewBox="0 0 24 24"><path d="M8.5 8a3.5 3.5 0 1 1 5.2 3c-1.3.7-1.7 1.3-1.7 2.7M12 18h.01" stroke-width="2.2"/></svg></button>
+    </header>
+    <nav aria-label="Experiment">
+      <button data-mode="explore" aria-pressed="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.2"/><ellipse cx="12" cy="12" rx="11" ry="5" transform="rotate(-37 12 12)"/><path d="M4 10a8 8 0 0 1 11-5m5 9a8 8 0 0 1-11 5"/></svg>Explore</button>
+      <button data-mode="pulse" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg>Pulse</button>
+      <button data-mode="stillness" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/></svg>Stillness</button>
+    </nav>
+    <section id="space" aria-label="Experiment feedback">
+      <div id="status"><i></i><span id="source">Touch only</span><b>·</b><span id="detail">1.0×</span></div>
+      <div id="feedback" role="status"></div>
+    </section>
+    <footer>
+      <p id="hint"></p>
+      <div class="controls">
+        <button id="motion"><svg viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2.5" transform="rotate(15 12 12)"/><path d="M3 7Q1 10 2 14m19 3q2-3 1-7m-12 7 1 .3"/></svg><span>Enable motion</span></button>
+        <button id="center" aria-label="Recenter" title="Recenter"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/><circle cx="12" cy="12" r="1.2"/></svg><span>Recenter</span></button>
+        <button id="lock" class="round" aria-label="Lock screen orientation" title="Lock screen orientation" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path id="shackle" d="M8 10V7a4 4 0 0 1 8 0"/><path d="M12 14v3"/></svg></button>
+      </div>
+    </footer>
+  </main>
+  <dialog id="help" aria-labelledby="helpTitle">
+    <div class="bar"><h2 id="helpTitle">How to play</h2><button class="round close" aria-label="Close">×</button></div>
+    <article>
+      <h3>Explore</h3>
+      <p>Drag to orbit. Flick to spin. Pinch to zoom or twist two fingers to roll. Tap to change the colors.</p>
+      <p>Enable motion, then hold your phone upright and tap Recenter. Turn to look around the knot. Rest one finger on the screen for half a second to freeze your view. Tilt or twist while holding to change the knot. Lift to keep the new view.</p>
+      <h3>Pulse</h3>
+      <p>Follow the moving light. Tap when it reaches the top every six seconds. With acceleration available, try a gentle wrist movement instead. Stay within 400 ms to build a streak.</p>
+      <h3>Stillness</h3>
+      <p>Keep the phone steady for six seconds. Without live sensors, hold a fingertip or mouse button still on the knot. Move to try again.</p>
+      <h3>Keyboard &amp; mouse</h3>
+      <p>Arrow keys orbit, Q and E roll, + and − zoom, and Space sends a pulse. Scroll to zoom or Shift-drag to roll. Press R to recenter.</p>
+      <h3>Phone setup</h3>
+      <p>Use HTTPS and allow motion access when asked. On iPhone, use Portrait Orientation Lock in Control Center if the lock button is unavailable. Check Readings for live data. This page keeps measurements in this tab and uses no GPS or camera.</p>
+    </article>
+  </dialog>
+  <dialog id="panel" aria-labelledby="panelTitle">
+    <div class="bar"><h2 id="panelTitle">Readings</h2><button class="round close" aria-label="Close">×</button></div>
+    <article>
+      <p id="permission"></p>
+      <h3>Device</h3>
+      <dl id="values"></dl>
+      <h3>Recent gestures</h3>
+      <ol id="log"></ol>
+      <div class="row"><button id="copy">Copy summary</button><button id="clear">Clear history</button></div>
+      <textarea id="fallback" hidden readonly aria-label="Summary"></textarea>
+      <p id="copied" role="status"></p>
+    </article>
+  </dialog>
+</body>
+</html>
